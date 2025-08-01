@@ -1,0 +1,160 @@
+#include <SFML/Graphics.hpp>
+#include <vector>
+#include <cstdlib>
+#include <ctime>
+
+using namespace sf;
+
+const int width = 800;
+const int height = 600;
+const int cellSize = 20;
+const int columns = width / cellSize;
+const int rows = height / cellSize;
+
+enum Direction { Up, Down, Left, Right };
+
+struct SnakeSegment {
+    int x, y;
+    SnakeSegment(int x, int y) : x(x), y(y) {}
+};
+
+class SnakeGame {
+private:
+    RenderWindow window;
+    std::vector<SnakeSegment> snake;
+    Direction dir;
+    Clock clock;
+    float speed = 0.1f;
+    float timer = 0;
+    int foodX, foodY;
+    int score = 0;
+    Font font;
+    Text scoreText;
+    bool gameOver = false;
+
+public:
+    SnakeGame() : window(VideoMode(width, height), "Snake Game with SFML") {
+        srand(static_cast<unsigned int>(time(nullptr)));
+        dir = Right;
+        snake.emplace_back(columns / 2, rows / 2);
+        spawnFood();
+
+        font.loadFromFile("arial.ttf"); // Make sure this font file is in the same directory
+        scoreText.setFont(font);
+        scoreText.setCharacterSize(24);
+        scoreText.setFillColor(Color::White);
+    }
+
+    void spawnFood() {
+        foodX = rand() % columns;
+        foodY = rand() % rows;
+    }
+
+    void run() {
+        while (window.isOpen()) {
+            float time = clock.restart().asSeconds();
+            timer += time;
+
+            handleEvents();
+            if (!gameOver && timer >= speed) {
+                timer = 0;
+                update();
+            }
+
+            render();
+        }
+    }
+
+    void handleEvents() {
+        Event e;
+        while (window.pollEvent(e)) {
+            if (e.type == Event::Closed)
+                window.close();
+        }
+
+        if (Keyboard::isKeyPressed(Keyboard::Up) && dir != Down) dir = Up;
+        else if (Keyboard::isKeyPressed(Keyboard::Down) && dir != Up) dir = Down;
+        else if (Keyboard::isKeyPressed(Keyboard::Left) && dir != Right) dir = Left;
+        else if (Keyboard::isKeyPressed(Keyboard::Right) && dir != Left) dir = Right;
+    }
+
+    void update() {
+        SnakeSegment head = snake.front();
+
+        switch (dir) {
+            case Up:    head.y--; break;
+            case Down:  head.y++; break;
+            case Left:  head.x--; break;
+            case Right: head.x++; break;
+        }
+
+        // Check wall collision
+        if (head.x < 0 || head.x >= columns || head.y < 0 || head.y >= rows) {
+            gameOver = true;
+            return;
+        }
+
+        // Check self collision
+        for (const auto& segment : snake) {
+            if (segment.x == head.x && segment.y == head.y) {
+                gameOver = true;
+                return;
+            }
+        }
+
+        // Move snake
+        snake.insert(snake.begin(), head);
+
+        if (head.x == foodX && head.y == foodY) {
+            score += 10;
+            spawnFood();
+        } else {
+            snake.pop_back();
+        }
+    }
+
+    void render() {
+        window.clear(Color::Black);
+
+        // Draw snake
+        RectangleShape rect(Vector2f(cellSize - 2, cellSize - 2));
+        rect.setFillColor(Color::Green);
+        for (const auto& s : snake) {
+            rect.setPosition(s.x * cellSize, s.y * cellSize);
+            window.draw(rect);
+        }
+
+        // Draw food
+        rect.setFillColor(Color::Red);
+        rect.setPosition(foodX * cellSize, foodY * cellSize);
+        window.draw(rect);
+
+        // Draw score
+        scoreText.setString("Score: " + std::to_string(score));
+        scoreText.setPosition(10, 10);
+        window.draw(scoreText);
+
+        // Draw Game Over
+        if (gameOver) {
+            Text overText;
+            overText.setFont(font);
+            overText.setString("Game Over!\nPress ESC to exit");
+            overText.setCharacterSize(36);
+            overText.setFillColor(Color::White);
+            overText.setPosition(width / 4, height / 2 - 40);
+            window.draw(overText);
+
+            if (Keyboard::isKeyPressed(Keyboard::Escape)) {
+                window.close();
+            }
+        }
+
+        window.display();
+    }
+};
+
+int main() {
+    SnakeGame game;
+    game.run();
+    return 0;
+}
